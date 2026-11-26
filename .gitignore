@@ -46,3 +46,19 @@ screenshots/*.json
 
 # Generated router tree (TanStack regenerates on dev/build)
 src/routeTree.gen.ts
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Backup and temporary files
+*.backup
+~$*.docx
+
+# Dependencies and generated builds
+node_modules/
+.output/
+dist/
+.grok/
+.grok/
