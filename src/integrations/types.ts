@@ -13,13 +13,20 @@ export type ProviderType =
   | "esignature"
   | "storage";
 
-export type AdapterFailureCode = "PROVIDER_NOT_CONFIGURED" | "NOT_IMPLEMENTED";
+export type AdapterFailureCode =
+  | "PROVIDER_NOT_CONFIGURED"
+  | "NOT_IMPLEMENTED"
+  | "INVALID_REQUEST"
+  | "PROVIDER_ERROR";
 
 export type AdapterResult<T> =
   | { ok: true; data: T }
   | { ok: false; code: AdapterFailureCode; message: string };
 
-export type IntegrationAdapter<TRequest = Record<string, never>, TResponse = never> = {
+export type IntegrationAdapter<
+  TRequest = Record<string, unknown>,
+  TResponse = unknown,
+> = {
   providerType: ProviderType;
   providerName: string;
   environment: IntegrationEnvironment;

@@ -1,6 +1,8 @@
 import type { IntegrationAdapter, IntegrationEnvironment, ProviderType } from "./types.ts";
 import { createPlaceholderAdapter } from "./adapter.ts";
 import { identityAdapter } from "./identity/index.ts";
+import { vinAdapter } from "./vin/index.ts";
+import { stripeAdapter, stripeConfig } from "./stripe/index.ts";
 import { plaidConfig } from "./plaid/env.ts";
 
 const TYPES: { type: ProviderType; name: string }[] = [
@@ -22,6 +24,8 @@ const ENVIRONMENTS: IntegrationEnvironment[] = ["sandbox", "staging", "productio
 export function listAdapters(): IntegrationAdapter[] {
   return TYPES.flatMap((item) => {
     if (item.type === "identity") return [identityAdapter()];
+    if (item.type === "vin") return [vinAdapter];
+    if (item.type === "payments" && stripeConfig().configured) return [stripeAdapter];
     return ENVIRONMENTS.map((environment) =>
       createPlaceholderAdapter(item.type, `${item.name} (${environment})`, environment),
     );
@@ -30,7 +34,28 @@ export function listAdapters(): IntegrationAdapter[] {
 
 export function catalogEntries() {
   const plaid = plaidConfig();
+  const stripe = stripeConfig();
   return TYPES.map((item) => {
+    if (item.type === "vin") {
+      return {
+        providerType: item.type,
+        providerName: vinAdapter.providerName,
+        environments: [vinAdapter.environment],
+        status: "configured" as const,
+        message:
+          "NHTSA vPIC provides manufacturer decode data only; it does not verify ownership, title, or vehicle history.",
+      };
+    }
+    if (item.type === "payments" && stripe.configured) {
+      return {
+        providerType: item.type,
+        providerName: "Stripe",
+        environments: ["sandbox"] as IntegrationEnvironment[],
+        status: "configured" as const,
+        message:
+          "Stripe test mode is configured for the fixed $39.99 title/document review checkout. Live charges are disabled.",
+      };
+    }
     if (item.type === "identity" && plaid.configured) {
       return {
         providerType: item.type,

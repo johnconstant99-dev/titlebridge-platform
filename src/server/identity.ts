@@ -6,6 +6,7 @@ import { identityAdapter, evaluateIdentityDecision } from "@/integrations/identi
 import { plaidConfig } from "@/integrations/plaid/env";
 import { getIdentityVerification } from "@/integrations/plaid/client";
 import { AppError } from "@/lib/errors";
+import type { CheckOutcomes } from "@/integrations/identity/decision";
 
 export async function getOwnIdentityVerification(actor: Actor) {
   const sql = await getSql();
@@ -16,7 +17,7 @@ export async function getOwnIdentityVerification(actor: Actor) {
     provider_session_id: string | null;
     shareable_url: string | null;
     decision_reason: string | null;
-    check_outcomes: Record<string, unknown> | null;
+    check_outcomes: CheckOutcomes | null;
     updated_at: string;
   }>(
     "select id, status, provider, provider_session_id, shareable_url, decision_reason, check_outcomes, updated_at from identity_verification_records where user_id = $1 order by created_at desc limit 1",

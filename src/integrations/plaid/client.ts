@@ -1,4 +1,4 @@
-import { plaidConfig } from "./env";
+import { plaidConfig } from "./env.ts";
 
 type PlaidJson = Record<string, unknown>;
 
