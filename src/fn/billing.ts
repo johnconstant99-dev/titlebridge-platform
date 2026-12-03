@@ -8,12 +8,11 @@ import {
   isSubscriptionActive,
   userHasActiveSubscription,
 } from "@/integrations/stripe/subscriptions";
-import { stripeConfig, isStripeConfigured } from "@/integrations/stripe/client";
-import { stripeConfig as getConfig } from "@/integrations/stripe/env";
+import { isStripeConfigured } from "@/integrations/stripe/client";
+import { stripeConfig } from "@/integrations/stripe/env";
 
 async function getUserEmailAndName(userId: string) {
   const sql = await getServiceSql();
-  // Prefer profile name; fall back to auth user email if available via profiles only
   const profiles = await sql<{ first_name: string; last_name: string }>`
     select first_name, last_name from profiles where user_id = ${userId} limit 1
   `;
@@ -27,7 +26,7 @@ async function getUserEmailAndName(userId: string) {
 export const getBillingStatusFn = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
-    const config = getConfig();
+    const config = stripeConfig();
     const sub = await getSubscriptionForUser(context.userId);
     return {
       configured: isStripeConfigured(),
@@ -60,7 +59,7 @@ export const createCheckoutFn = createServerFn({ method: "POST" })
     };
   })
   .handler(async ({ context, data }) => {
-    const config = getConfig();
+    const config = stripeConfig();
     if (!config.configured) {
       throw new Error("Billing is not configured yet");
     }
@@ -71,7 +70,6 @@ export const createCheckoutFn = createServerFn({ method: "POST" })
       throw new Error(`Price for ${data.price} is not configured`);
     }
 
-    // Origin for success/cancel URLs
     const origin =
       process.env.BETTER_AUTH_URL?.replace(/\/$/, "") ||
       process.env.VITE_APP_URL?.replace(/\/$/, "") ||
