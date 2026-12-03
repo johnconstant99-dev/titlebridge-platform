@@ -10,7 +10,8 @@ export function getStripe(): Stripe {
   }
   if (!stripeInstance) {
     stripeInstance = new Stripe(config.secretKey, {
-      apiVersion: "2025-11-17.clover",
+      // Let the installed stripe package pick a compatible default API version.
+      // Explicit pinning can break when the SDK version does not ship that version yet.
       typescript: true,
     });
   }
