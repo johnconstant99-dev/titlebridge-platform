@@ -50,10 +50,9 @@ export function catalogEntries() {
       return {
         providerType: item.type,
         providerName: "Stripe",
-        environments: ["sandbox"] as IntegrationEnvironment[],
+        environments: [stripe.environment] as IntegrationEnvironment[],
         status: "configured" as const,
-        message:
-          "Stripe test mode is configured for the fixed $39.99 title/document review checkout. Live charges are disabled.",
+        message: `Stripe ${stripe.liveMode ? "live mode" : "test mode"} is configured for the fixed $39.99 title/document review checkout.`,
       };
     }
     if (item.type === "identity" && plaid.configured) {

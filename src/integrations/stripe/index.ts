@@ -11,11 +11,15 @@ function clean(value: string | undefined): string | undefined {
 export function stripeConfig() {
   const secretKey = clean(process.env.STRIPE_SECRET_KEY);
   const webhookSecret = clean(process.env.STRIPE_WEBHOOK_SECRET);
+  const liveMode = Boolean(secretKey?.startsWith("sk_live_"));
   return {
-    configured: Boolean(secretKey?.startsWith("sk_test_") && webhookSecret),
+    configured: Boolean(
+      (secretKey?.startsWith("sk_test_") || liveMode) && webhookSecret,
+    ),
     secretKey,
     webhookSecret,
-    environment: "sandbox" as IntegrationEnvironment,
+    liveMode,
+    environment: (liveMode ? "production" : "sandbox") as IntegrationEnvironment,
   };
 }
 
@@ -40,8 +44,8 @@ async function stripeRequest<T>(
   fetcher: typeof fetch,
 ): Promise<T> {
   const { secretKey } = stripeConfig();
-  if (!secretKey?.startsWith("sk_test_")) {
-    throw new Error("Stripe test mode is not configured. Set STRIPE_SECRET_KEY to a test key.");
+  if (!secretKey || (!secretKey.startsWith("sk_test_") && !secretKey.startsWith("sk_live_"))) {
+    throw new Error("Stripe is not configured. Set STRIPE_SECRET_KEY to a test or live secret key.");
   }
   const authorization = `Basic ${Buffer.from(`${secretKey}:`).toString("base64")}`;
   let response: Response;
@@ -160,14 +164,14 @@ export function verifyStripeWebhookSignature(input: {
 export const stripeAdapter: IntegrationAdapter<Record<string, unknown>, unknown> = {
   providerType: "payments",
   providerName: "Stripe",
-  environment: "sandbox",
+  environment: stripeConfig().environment,
   configured: stripeConfig().configured,
   async execute() {
     if (!stripeConfig().configured) {
       return {
         ok: false,
         code: "PROVIDER_NOT_CONFIGURED",
-        message: "Stripe test keys and webhook signing secret are required.",
+        message: "Stripe secret and webhook signing keys are required.",
       };
     }
     return {

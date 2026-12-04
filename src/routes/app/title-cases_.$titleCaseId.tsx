@@ -352,6 +352,22 @@ function TitleCaseWizard() {
                 ))}
               </Select>
               <input id="file" name="file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" className="block w-full text-sm" />
+              <div>
+                <Label htmlFor="camera-file">Take a photo</Label>
+                <input
+                  id="camera-file"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  capture="environment"
+                  disabled={upload.isPending}
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = "";
+                    if (file) upload.mutate(file);
+                  }}
+                  className="block w-full text-sm"
+                />
+              </div>
               <Button type="submit" disabled={upload.isPending}>{upload.isPending ? "Uploading…" : "Upload"}</Button>
             </form>
             <ul className="mt-4 space-y-2 text-sm">
@@ -381,7 +397,7 @@ function TitleCaseWizard() {
               <div className="mt-4 rounded-lg bg-stone p-4 text-sm">
                 <p className="font-medium">Title and document review · $39.99 USD</p>
                 <p className="mt-1 text-muted">
-                  Test-mode card checkout. Full refund if you cancel before review work starts or if TitleBridge cannot complete the review. After work starts, refund requests are reviewed manually.
+                  Secure card checkout. Full refund if you cancel before review work starts or if TitleBridge cannot complete the review. After work starts, refund requests are reviewed manually.
                 </p>
                 <p className="mt-1 text-muted">
                   This fee is paid to TitleBridge for internal review; it is not a government fee and does not include vehicle purchase funds.
@@ -398,7 +414,7 @@ function TitleCaseWizard() {
               ) : null}
               {!payment.data?.configured ? (
                 <p className="mt-3 text-sm text-warning">
-                  Stripe test mode is not configured. Add the test secret key and webhook signing secret to enable checkout.
+                  Stripe is not configured. Add the secret key and webhook signing secret to enable checkout.
                 </p>
               ) : null}
               {payment.error ? (

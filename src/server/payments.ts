@@ -69,7 +69,7 @@ function verifyExpectedSession(
   payment: { id: string; titleCaseId: string },
 ): void {
   if (
-    session.livemode ||
+    session.livemode !== stripeConfig().liveMode ||
     session.mode !== "payment" ||
     session.amount_total !== TITLE_REVIEW_PRICE_CENTS ||
     session.currency?.toLowerCase() !== "usd" ||
@@ -110,7 +110,7 @@ export async function createTitleReviewCheckout(
 ) {
   if (!stripeConfig().configured) {
     throw new AppError(
-      "Stripe test mode is not ready. Configure STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET.",
+      "Stripe is not ready. Configure STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET.",
       { status: 503, code: "STRIPE_NOT_CONFIGURED" },
     );
   }
@@ -177,7 +177,7 @@ export async function createTitleReviewCheckout(
     if (
       !session.id ||
       !session.url ||
-      session.livemode ||
+      session.livemode !== stripeConfig().liveMode ||
       session.mode !== "payment" ||
       session.amount_total !== TITLE_REVIEW_PRICE_CENTS ||
       session.currency?.toLowerCase() !== "usd"
@@ -271,8 +271,11 @@ export async function processStripeWebhookEvent(event: unknown) {
     livemode?: unknown;
     data: { object?: unknown };
   };
-  if (stripeEvent.livemode !== false) {
-    throw new AppError("Live-mode Stripe events are disabled", { status: 400 });
+  if (
+    typeof stripeEvent.livemode !== "boolean" ||
+    stripeEvent.livemode !== stripeConfig().liveMode
+  ) {
+    throw new AppError("Stripe event mode did not match the configured key", { status: 400 });
   }
   const type = typeof stripeEvent.type === "string" ? stripeEvent.type : "";
   const object = stripeEvent.data.object;

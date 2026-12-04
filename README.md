@@ -135,8 +135,8 @@ Do not commit secrets. Never add a `.env` file in the App Builder sandbox. Hoste
 | `BETTER_AUTH_URL` | server | Public origin for auth callbacks. |
 | `GROK_AUTH_*` | server | Broker client credentials. |
 | `VITE_AUTH_ENABLED` | build | Auth is on unless this is `"false"`. |
-| `STRIPE_SECRET_KEY` | server | Stripe test-mode secret (`sk_test_...`) for title-review checkout. Live keys are rejected. |
-| `STRIPE_WEBHOOK_SECRET` | server | Stripe test webhook signing secret for `/api/stripe-webhook`. |
+| `STRIPE_SECRET_KEY` | server | Stripe test (`sk_test_...`) or live (`sk_live_...`) secret for title-review checkout. |
+| `STRIPE_WEBHOOK_SECRET` | server | Matching Stripe test or live webhook signing secret for `/api/stripe-webhook`. |
 
 Hosted production (`VERCEL`) **refuses to start** on the in-memory preview database or an ephemeral auth secret.
 

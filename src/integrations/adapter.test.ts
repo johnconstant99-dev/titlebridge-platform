@@ -6,6 +6,7 @@ import { decodeVin } from "./vin/index.ts";
 import { createHmac } from "node:crypto";
 import {
   createTitleReviewCheckoutSession,
+  stripeConfig,
   TITLE_REVIEW_PRICE_CENTS,
   verifyStripeWebhookSignature,
 } from "./stripe/index.ts";
@@ -104,6 +105,60 @@ describe("integration adapters", () => {
     } finally {
       if (previousKey === undefined) delete process.env.STRIPE_SECRET_KEY;
       else process.env.STRIPE_SECRET_KEY = previousKey;
+    }
+  });
+
+  it("supports fixed-price Stripe live checkout configuration", async () => {
+    const previousKey = process.env.STRIPE_SECRET_KEY;
+    const previousWebhook = process.env.STRIPE_WEBHOOK_SECRET;
+    process.env.STRIPE_SECRET_KEY = "sk_live_unit_test";
+    process.env.STRIPE_WEBHOOK_SECRET = "whsec_live_unit_test";
+    try {
+      const config = stripeConfig();
+      assert.equal(config.configured, true);
+      assert.equal(config.liveMode, true);
+      assert.equal(config.environment, "production");
+
+      const session = await createTitleReviewCheckoutSession(
+        {
+          paymentId: "pay_live",
+          titleCaseId: "title_live",
+          caseNumber: "TB-2026-0001",
+          customerEmail: "owner@example.com",
+          successUrl: "https://titlebridge.org/app/title-cases/title_live?checkout=success",
+          cancelUrl: "https://titlebridge.org/app/title-cases/title_live?checkout=cancelled",
+        },
+        async (input, init) => {
+          assert.match(String(input), /^https:\/\/api\.stripe\.com\/v1\/checkout\/sessions$/);
+          assert.match(
+            String(init?.headers && (init.headers as Record<string, string>).Authorization),
+            /^Basic /,
+          );
+          return new Response(
+            JSON.stringify({
+              id: "cs_live",
+              url: "https://checkout.stripe.com/c/pay/live",
+              expires_at: 1_900_000_000,
+              payment_status: "unpaid",
+              status: "open",
+              mode: "payment",
+              livemode: true,
+              amount_total: 3999,
+              amount_subtotal: 3999,
+              currency: "usd",
+              payment_intent: null,
+              metadata: { payment_id: "pay_live", title_case_id: "title_live" },
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        },
+      );
+      assert.equal(session.livemode, true);
+    } finally {
+      if (previousKey === undefined) delete process.env.STRIPE_SECRET_KEY;
+      else process.env.STRIPE_SECRET_KEY = previousKey;
+      if (previousWebhook === undefined) delete process.env.STRIPE_WEBHOOK_SECRET;
+      else process.env.STRIPE_WEBHOOK_SECRET = previousWebhook;
     }
   });
 
