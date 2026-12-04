@@ -129,6 +129,7 @@ describe("clean database migrations", () => {
         "0008_plaid_idv.sql",
         "0009_idv_decision_outcomes.sql",
         "0010_title_review_payments.sql",
+        "0011_stripe_subscriptions.sql",
       ],
     );
     const role = await pg.query<{ rolsuper: boolean; rolbypassrls: boolean }>(
