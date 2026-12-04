@@ -291,10 +291,22 @@ export const validateVinFn = createServerFn({ method: "POST" })
     const { validateVin } = await import("@/lib/vin");
     const { decodeVin } = await import("@/integrations/vin");
     const result = validateVin(data.vin);
-    const provider = await decodeVin();
+    if (!result.ok) {
+      return {
+        ...result,
+        providerMessage: "NHTSA lookup skipped because the VIN format is invalid.",
+        decoded: null,
+      };
+    }
+    const provider = await decodeVin(data.vin);
     return {
       ...result,
-      providerMessage: provider.ok ? "Connected" : provider.message,
+      providerMessage: provider.ok
+        ? provider.data.make || provider.data.model || provider.data.year
+          ? "Decoded by NHTSA vPIC. Manufacturer data only; this does not verify ownership, title, or history."
+          : "NHTSA vPIC returned no manufacturer details; enter them manually."
+        : provider.message,
+      decoded: provider.ok ? provider.data : null,
     };
   });
 
@@ -365,6 +377,32 @@ export const submitTitleCaseFn = createServerFn({ method: "POST" })
       asUser(context.userId, async (actor) => {
         const { submitTitleCase } = await import("@/server/titles");
         return submitTitleCase(actor, data.titleCaseId);
+      }),
+    ),
+  );
+
+export const createTitleReviewCheckoutFn = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((data: { titleCaseId: string }) => data)
+  .handler(async ({ context, data }) =>
+    wrap(async () => {
+      const { getRequest } = await import("@tanstack/react-start/server");
+      const request = getRequest();
+      return asUser(context.userId, async (actor) => {
+        const { createTitleReviewCheckout } = await import("@/server/payments");
+        return createTitleReviewCheckout(actor, data.titleCaseId, request);
+      });
+    }),
+  );
+
+export const getTitleReviewPaymentFn = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .validator((data: { titleCaseId: string; checkoutSessionId?: string }) => data)
+  .handler(async ({ context, data }) =>
+    wrap(() =>
+      asUser(context.userId, async (actor) => {
+        const { getTitleReviewPayment } = await import("@/server/payments");
+        return getTitleReviewPayment(actor, data.titleCaseId, data.checkoutSessionId);
       }),
     ),
   );

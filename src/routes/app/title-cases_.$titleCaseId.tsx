@@ -1,10 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   accessDocumentFn,
   advanceTitleCaseFn,
+  createTitleReviewCheckoutFn,
   getTitleCaseFn,
+  getTitleReviewPaymentFn,
   getVehicleFn,
   saveLienFn,
   saveOwnershipFn,
@@ -63,6 +65,24 @@ function TitleCaseWizard() {
   });
   const [error, setError] = useState<string | null>(null);
   const [docType, setDocType] = useState<DocumentType>("title");
+  const [checkoutSessionId, setCheckoutSessionId] = useState<string>();
+  const [checkoutCancelled, setCheckoutCancelled] = useState(false);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    setCheckoutSessionId(url.searchParams.get("session_id") ?? undefined);
+    setCheckoutCancelled(url.searchParams.get("checkout") === "cancelled");
+  }, []);
+
+  const payment = useQuery({
+    queryKey: ["title-review-payment", titleCaseId, checkoutSessionId],
+    queryFn: () =>
+      getTitleReviewPaymentFn({
+        data: { titleCaseId, checkoutSessionId },
+      }),
+    refetchInterval: (query) =>
+      checkoutSessionId && query.state.data?.payment?.status === "pending" ? 3000 : false,
+  });
 
   const refresh = () => void client.invalidateQueries({ queryKey: ["title-case", titleCaseId] });
 
@@ -151,6 +171,12 @@ function TitleCaseWizard() {
       refresh();
     },
     onError: (err) => setError(err instanceof Error ? err.message : "Submit failed"),
+  });
+  const checkout = useMutation({
+    mutationFn: () => createTitleReviewCheckoutFn({ data: { titleCaseId } }),
+    onSuccess: ({ checkoutUrl }) => window.location.assign(checkoutUrl),
+    onError: (err) =>
+      setError(err instanceof Error ? err.message : "Could not start secure checkout"),
   });
   const openDoc = useMutation({
     mutationFn: (documentId: string) => accessDocumentFn({ data: { documentId } }),
@@ -326,6 +352,22 @@ function TitleCaseWizard() {
                 ))}
               </Select>
               <input id="file" name="file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" className="block w-full text-sm" />
+              <div>
+                <Label htmlFor="camera-file">Take a photo</Label>
+                <input
+                  id="camera-file"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  capture="environment"
+                  disabled={upload.isPending}
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = "";
+                    if (file) upload.mutate(file);
+                  }}
+                  className="block w-full text-sm"
+                />
+              </div>
               <Button type="submit" disabled={upload.isPending}>{upload.isPending ? "Uploading…" : "Upload"}</Button>
             </form>
             <ul className="mt-4 space-y-2 text-sm">
@@ -352,8 +394,59 @@ function TitleCaseWizard() {
                 <li>Title state: {record.titleState ?? "—"}</li>
               </ul>
               <p className="mt-4 text-sm text-muted">{TITLE_SUBMIT_NOTICE}</p>
-              <Button className="mt-4" onClick={() => submit.mutate()} disabled={submit.isPending}>
-                {submit.isPending ? "Submitting…" : "Submit for Internal Review"}
+              <div className="mt-4 rounded-lg bg-stone p-4 text-sm">
+                <p className="font-medium">Title and document review · $39.99 USD</p>
+                <p className="mt-1 text-muted">
+                  Secure card checkout. Full refund if you cancel before review work starts or if TitleBridge cannot complete the review. After work starts, refund requests are reviewed manually.
+                </p>
+                <p className="mt-1 text-muted">
+                  This fee is paid to TitleBridge for internal review; it is not a government fee and does not include vehicle purchase funds.
+                </p>
+              </div>
+              {checkoutCancelled ? (
+                <p className="mt-3 text-sm text-muted">Checkout was cancelled; no payment was made.</p>
+              ) : null}
+              {payment.data?.payment ? (
+                <p className="mt-3 text-sm">
+                  Payment status: {payment.data.payment.status.replaceAll("_", " ")}
+                  {payment.data.payment.status === "paid" ? " · $39.99 USD received" : ""}
+                </p>
+              ) : null}
+              {!payment.data?.configured ? (
+                <p className="mt-3 text-sm text-warning">
+                  Stripe is not configured. Add the secret key and webhook signing secret to enable checkout.
+                </p>
+              ) : null}
+              {payment.error ? (
+                <p className="mt-3 text-sm text-danger">
+                  {payment.error instanceof Error ? payment.error.message : "Could not check payment status"}
+                </p>
+              ) : null}
+              <Button
+                className="mt-4"
+                onClick={() =>
+                  payment.data?.payment?.status === "paid"
+                    ? submit.mutate()
+                    : checkout.mutate()
+                }
+                disabled={
+                  submit.isPending ||
+                  checkout.isPending ||
+                  payment.isPending ||
+                  (!payment.data?.configured && payment.data?.payment?.status !== "paid")
+                }
+              >
+                {submit.isPending
+                  ? "Submitting…"
+                  : checkout.isPending
+                    ? "Opening secure checkout…"
+                    : payment.data?.payment?.status === "paid"
+                      ? "Submit for Internal Review"
+                      : payment.data?.payment?.status === "pending"
+                        ? "Continue to checkout — $39.99"
+                        : payment.data?.configured
+                          ? "Pay $39.99 and continue"
+                          : "Checkout not configured"}
               </Button>
             </Card>
           ) : null}

@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import type Stripe from "stripe";
-import { handleApiError, json } from "@/server/http";
+import { stripeConfig, verifyStripeWebhookSignature } from "@/integrations/stripe";
 import { getStripe } from "@/integrations/stripe/client";
-import { stripeConfig } from "@/integrations/stripe/env";
 import { upsertSubscriptionFromStripe } from "@/integrations/stripe/subscriptions";
+import { handleApiError, json } from "@/server/http";
+import { processStripeWebhookEvent } from "@/server/payments";
+import type Stripe from "stripe";
 
 export const Route = createFileRoute("/api/stripe-webhook")({
   server: {
@@ -11,58 +12,58 @@ export const Route = createFileRoute("/api/stripe-webhook")({
       POST: async ({ request }) => {
         try {
           const config = stripeConfig();
-          if (!config.webhookSecret || !config.secretKey) {
-            return json({ ok: false, message: "Stripe webhook not configured" }, 503);
+          if (!config.configured || !config.webhookSecret) {
+            return json({ error: "Stripe webhook is not configured" }, 503);
           }
-
           const rawBody = await request.text();
           const signature = request.headers.get("stripe-signature");
           if (!signature) {
-            return json({ ok: false, message: "Missing stripe-signature" }, 400);
+            return json({ error: "Missing stripe-signature" }, 400);
           }
-
-          const stripe = getStripe();
+          if (
+            !verifyStripeWebhookSignature({
+              rawBody,
+              signatureHeader: signature,
+              secret: config.webhookSecret,
+            })
+          ) {
+            return json({ error: "Invalid Stripe signature" }, 401);
+          }
           let event: Stripe.Event;
           try {
-            event = stripe.webhooks.constructEvent(rawBody, signature, config.webhookSecret);
-          } catch (err) {
-            const message = err instanceof Error ? err.message : "Invalid signature";
-            console.error("[stripe-webhook] signature verification failed:", message);
-            return json({ ok: false, message }, 400);
+            event = JSON.parse(rawBody) as Stripe.Event;
+          } catch {
+            return json({ error: "Invalid JSON payload" }, 400);
+          }
+          if (event.livemode !== config.liveMode) {
+            return json({ error: "Stripe event mode did not match the configured key" }, 400);
           }
 
-          switch (event.type) {
-            case "checkout.session.completed": {
-              const session = event.data.object as Stripe.Checkout.Session;
-              if (session.mode === "subscription" && session.subscription) {
-                const subId =
-                  typeof session.subscription === "string"
-                    ? session.subscription
-                    : session.subscription.id;
-                const subscription = await stripe.subscriptions.retrieve(subId);
-                const userId =
-                  session.client_reference_id ||
-                  session.metadata?.titlebridge_user_id ||
-                  undefined;
-                await upsertSubscriptionFromStripe(subscription, userId);
-              }
-              break;
+          if (event.type === "checkout.session.completed") {
+            const session = event.data.object as Stripe.Checkout.Session;
+            if (session.mode === "subscription" && session.subscription) {
+              const stripe = getStripe();
+              const subscriptionId =
+                typeof session.subscription === "string"
+                  ? session.subscription
+                  : session.subscription.id;
+              const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+              const userId =
+                session.client_reference_id ||
+                session.metadata?.titlebridge_user_id ||
+                undefined;
+              await upsertSubscriptionFromStripe(subscription, userId);
+            } else {
+              await processStripeWebhookEvent(event);
             }
-            case "customer.subscription.created":
-            case "customer.subscription.updated":
-            case "customer.subscription.deleted": {
-              const subscription = event.data.object as Stripe.Subscription;
-              await upsertSubscriptionFromStripe(subscription);
-              break;
-            }
-            case "invoice.paid":
-            case "invoice.payment_failed": {
-              // Optional: extend later for dunning notifications
-              break;
-            }
-            default:
-              // Ignore other event types
-              break;
+          } else if (
+            event.type === "customer.subscription.created" ||
+            event.type === "customer.subscription.updated" ||
+            event.type === "customer.subscription.deleted"
+          ) {
+            await upsertSubscriptionFromStripe(event.data.object as Stripe.Subscription);
+          } else {
+            await processStripeWebhookEvent(event);
           }
 
           return json({ ok: true, received: event.type });

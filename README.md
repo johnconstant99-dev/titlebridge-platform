@@ -10,7 +10,7 @@ TitleBridge is **not** a government agency, DMV, AAMVA, NMVTIS, or state-authori
 
 This phase implements authentication, accounts, onboarding, role-based access, vehicles with VIN format validation, ownership records, private document upload, title cases, lien statements, internal review, audit logging, and integration adapters.
 
-Phase 1B Private Beta contains **no live government vehicle-record integrations**. VIN, title, registration, ELT, EVR, and NMVTIS adapters return `Provider not configured` rather than fabricated data.
+NHTSA vPIC VIN manufacturer decoding is connected. It does not verify ownership, title, liens, or vehicle history. Title, registration, ELT, EVR, NMVTIS, and state DMV integrations remain unconfigured and return `Provider not configured` rather than fabricated data.
 
 **Submit** means: send the record to TitleBridge internal review only. It does not file with a motor-vehicle department.
 
@@ -78,7 +78,7 @@ Customers cannot access the internal console, assign cases, write internal revie
 
 ## Database and RLS
 
-Schema is `migrations/*.sql` (`0001`–`0007`). Deploy applies them during `npm run build` (`db:migrate`) against persistent Neon. Preview applies the same files to in-memory PGLite.
+Schema is `migrations/*.sql`. Deploy applies them during `npm run build` (`db:migrate`) against persistent Neon. Preview applies the same files to in-memory PGLite.
 
 Two database roles:
 
@@ -135,6 +135,8 @@ Do not commit secrets. Never add a `.env` file in the App Builder sandbox. Hoste
 | `BETTER_AUTH_URL` | server | Public origin for auth callbacks. |
 | `GROK_AUTH_*` | server | Broker client credentials. |
 | `VITE_AUTH_ENABLED` | build | Auth is on unless this is `"false"`. |
+| `STRIPE_SECRET_KEY` | server | Stripe test (`sk_test_...`) or live (`sk_live_...`) secret for title-review checkout. |
+| `STRIPE_WEBHOOK_SECRET` | server | Matching Stripe test or live webhook signing secret for `/api/stripe-webhook`. |
 
 Hosted production (`VERCEL`) **refuses to start** on the in-memory preview database or an ephemeral auth secret.
 
@@ -155,7 +157,9 @@ Coverage includes VIN checksums, document sniffing, RBAC, customer isolation, RL
 
 ## Known limitations
 
-- No live DMV, AAMVA, NMVTIS, ELT, EVR/ERT, payment, or identity-verification providers
+- No live DMV, AAMVA, NMVTIS, ELT, EVR/ERT, payment, or e-signature providers
+- Plaid identity verification requires configured account credentials and template ID
+- NHTSA vPIC returns manufacturer decode data only, not ownership or history
 - Password reset does not send email
 - Lien `verified` is blocked without a configured provider
 - Rate limiting is in-process (not a shared store)

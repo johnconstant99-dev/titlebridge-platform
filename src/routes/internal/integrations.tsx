@@ -17,7 +17,7 @@ function IntegrationsPage() {
     <div>
       <PageHeader
         title="Integrations"
-        description="Placeholder adapters for identity, VIN, vehicle history, NMVTIS, ELT, EVR, state systems, payments, e-signature, and storage. Secrets are never stored in this table."
+        description="NHTSA vPIC VIN decoding is connected. Other providers need vendor approval and credentials; secrets are never stored in this table."
       />
       {query.error ? (
         <Card>
@@ -36,11 +36,18 @@ function IntegrationsPage() {
                     {item.providerType.replaceAll("_", " ")}
                   </p>
                 </div>
-                <Badge tone="warning">Provider not configured</Badge>
+                <Badge tone={item.status === "configured" ? "success" : "warning"}>
+                  {item.status === "configured"
+                    ? item.providerType === "payments"
+                      ? "Test mode"
+                      : "Connected"
+                    : "Provider not configured"}
+                </Badge>
               </div>
               <p className="mt-3 text-sm text-muted">
                 Environments: {item.environments.join(", ")}
               </p>
+              <p className="mt-2 text-sm text-muted">{item.message}</p>
             </Card>
           ))}
         </div>
