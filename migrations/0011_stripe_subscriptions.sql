@@ -1,4 +1,4 @@
--- Stripe customers and subscriptions for TitleBridge billing.
+-- Stripe customers and subscriptions for recurring TitleBridge billing.
 -- Links Better Auth users to Stripe Customer + Subscription objects.
 
 create table if not exists stripe_customers (

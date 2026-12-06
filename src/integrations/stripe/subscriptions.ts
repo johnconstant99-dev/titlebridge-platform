@@ -102,12 +102,13 @@ export async function upsertSubscriptionFromStripe(
     return;
   }
 
-  const priceId = subscription.items.data[0]?.price?.id ?? "unknown";
-  const periodStart = subscription.current_period_start
-    ? new Date(subscription.current_period_start * 1000).toISOString()
+  const primaryItem = subscription.items.data[0];
+  const priceId = primaryItem?.price?.id ?? "unknown";
+  const periodStart = primaryItem?.current_period_start
+    ? new Date(primaryItem.current_period_start * 1000).toISOString()
     : null;
-  const periodEnd = subscription.current_period_end
-    ? new Date(subscription.current_period_end * 1000).toISOString()
+  const periodEnd = primaryItem?.current_period_end
+    ? new Date(primaryItem.current_period_end * 1000).toISOString()
     : null;
   const trialStart = subscription.trial_start
     ? new Date(subscription.trial_start * 1000).toISOString()

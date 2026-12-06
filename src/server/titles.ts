@@ -322,7 +322,7 @@ export async function advanceTitleCase(actor: Actor, titleCaseId: string, step: 
   return (await getAccessibleTitleCase(actor, titleCaseId)).titleCase;
 }
 
-export async function submitTitleCase(actor: Actor, titleCaseId: string) {
+export async function assertTitleCaseReadyForSubmission(actor: Actor, titleCaseId: string) {
   await assertIdentityVerified(actor);
   const current = await getAccessibleTitleCase(actor, titleCaseId);
   if (current.titleCase.customerId !== actor.userId) throw new ForbiddenError();
@@ -341,7 +341,27 @@ export async function submitTitleCase(actor: Actor, titleCaseId: string) {
   if (current.liens.length === 0) {
     throw new AppError("Record lien information before submitting", { status: 400 });
   }
+  if (current.titleCase.currentStep !== "review") {
+    throw new AppError("Complete the case steps before submitting", { status: 400 });
+  }
+  return current;
+}
+
+export async function submitTitleCase(actor: Actor, titleCaseId: string) {
+  const current = await assertTitleCaseReadyForSubmission(actor, titleCaseId);
   const sql = await getSql();
+  const payments = await sql.query<{ status: string }>(
+    `select status from title_review_payments
+     where title_case_id = $1 and user_id = $2 and amount_cents = $3 and currency = 'usd'
+     order by created_at desc limit 1`,
+    [titleCaseId, actor.userId, 3999],
+  );
+  if (payments[0]?.status !== "paid") {
+    throw new AppError("Pay the $39.99 title and document review fee before submitting", {
+      status: 402,
+      code: "TITLE_REVIEW_PAYMENT_REQUIRED",
+    });
+  }
   await sql.query(
     `update title_cases
      set current_step = 'submitted', submitted_at = now(), updated_at = now()
