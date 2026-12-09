@@ -122,6 +122,23 @@ function DocumentsPage() {
             />
             <HelperText>PDF, JPEG, PNG, or WebP. 5 MB maximum. No public URLs are created.</HelperText>
           </div>
+          <div>
+            <Label htmlFor="camera-file">Take a photo</Label>
+            <input
+              id="camera-file"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              capture="environment"
+              disabled={upload.isPending}
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (file) upload.mutate(file);
+              }}
+              className="block w-full text-sm"
+            />
+            <HelperText>Use your device camera to capture a document image.</HelperText>
+          </div>
           <Button type="submit" disabled={upload.isPending}>
             {upload.isPending ? "Uploading…" : "Upload document"}
           </Button>

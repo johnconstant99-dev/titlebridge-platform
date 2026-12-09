@@ -29,7 +29,7 @@ import type { TitleTransactionType } from "./types.ts";
  * Recognized US jurisdiction codes (states + DC).
  * Derived from US_STATES constant to maintain single source of truth.
  */
-export const RECOGNIZED_JURISDICTIONS = US_STATES.map((s) => s.code) as const;
+export const RECOGNIZED_JURISDICTIONS = US_STATES.map((s) => s.code);
 export type RecognizedJurisdiction = (typeof RECOGNIZED_JURISDICTIONS)[number];
 
 /**
@@ -148,8 +148,8 @@ export function validateYearField(year: unknown): FieldValidationResult {
     };
   }
 
-  const parsed = typeof year === "string" ? parseInt(year, 10) : year;
-  if (!Number.isInteger(parsed)) {
+  const parsed: unknown = typeof year === "string" ? parseInt(year, 10) : year;
+  if (typeof parsed !== "number" || !Number.isInteger(parsed)) {
     return {
       valid: false,
       fieldName: "year",

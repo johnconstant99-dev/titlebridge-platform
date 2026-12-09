@@ -47,20 +47,34 @@ function VehiclesPage() {
     onError: (err) => setError(err instanceof Error ? err.message : "Could not add vehicle"),
   });
 
-  async function onVinBlur(value: string) {
-    if (!value.trim()) {
+  async function onVinBlur(input: HTMLInputElement) {
+    if (!input.value.trim()) {
       setVinHint(null);
       setVinOk(false);
       return;
     }
     try {
-      const result = await validateVinFn({ data: { vin: value } });
+      const result = await validateVinFn({ data: { vin: input.value } });
       setVinOk(result.ok);
-      setVinHint(
-        result.ok
-          ? `${VIN_FORMAT_VALIDATED}. ${result.providerMessage}`
-          : result.message,
-      );
+      setVinHint(result.ok ? `${VIN_FORMAT_VALIDATED}. ${result.providerMessage}` : result.message);
+      if (result.ok && result.decoded && input.form) {
+        const year = input.form.elements.namedItem("year");
+        const make = input.form.elements.namedItem("make");
+        const model = input.form.elements.namedItem("model");
+        const trim = input.form.elements.namedItem("trim");
+        if (year instanceof HTMLSelectElement && result.decoded.year && !year.value) {
+          year.value = String(result.decoded.year);
+        }
+        if (make instanceof HTMLInputElement && result.decoded.make && !make.value) {
+          make.value = result.decoded.make;
+        }
+        if (model instanceof HTMLInputElement && result.decoded.model && !model.value) {
+          model.value = result.decoded.model;
+        }
+        if (trim instanceof HTMLInputElement && result.decoded.trim && !trim.value) {
+          trim.value = result.decoded.trim;
+        }
+      }
     } catch (err) {
       setVinOk(false);
       setVinHint(err instanceof Error ? err.message : "Could not validate VIN");
@@ -77,7 +91,7 @@ function VehiclesPage() {
     <div>
       <PageHeader
         title="My Vehicles"
-        description="Add a vehicle with VIN format validation. TitleBridge does not mark a vehicle verified unless a real provider is connected."
+        description="NHTSA vPIC can prefill manufacturer details from a VIN. This does not verify ownership, title, or vehicle history."
         actions={
           <Button onClick={() => setOpen((value) => !value)}>
             {open ? "Cancel" : "Add Vehicle"}
@@ -97,12 +111,14 @@ function VehiclesPage() {
                 autoComplete="off"
                 spellCheck={false}
                 required
-                onBlur={(e) => void onVinBlur(e.target.value)}
+                onBlur={(e) => void onVinBlur(e.currentTarget)}
               />
               {vinHint ? (
                 <p className={`mt-1 text-sm ${vinOk ? "text-success" : "text-danger"}`}>{vinHint}</p>
               ) : (
-                <HelperText>17-character VIN. Invalid letters I, O, and Q are rejected.</HelperText>
+                <HelperText>
+                  17-character VIN. When you leave this field, it is sent to NHTSA vPIC to look up manufacturer details only.
+                </HelperText>
               )}
             </div>
             <div>

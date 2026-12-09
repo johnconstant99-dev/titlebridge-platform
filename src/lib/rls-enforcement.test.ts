@@ -109,7 +109,7 @@ async function seedTwoCustomers(pg: PGlite) {
 }
 
 describe("clean database migrations", () => {
-  it("applies 0001 through 0007 on an empty database", async () => {
+  it("applies every migration on an empty database", async () => {
     const pg = new PGlite();
     await pg.waitReady;
     await applyMigrations(pg);
@@ -126,6 +126,10 @@ describe("clean database migrations", () => {
         "0005_phase1b_review_rls.sql",
         "0006_rls_enforcement.sql",
         "0007_audit_service.sql",
+        "0008_plaid_idv.sql",
+        "0009_idv_decision_outcomes.sql",
+        "0010_title_review_payments.sql",
+        "0011_stripe_subscriptions.sql",
       ],
     );
     const role = await pg.query<{ rolsuper: boolean; rolbypassrls: boolean }>(

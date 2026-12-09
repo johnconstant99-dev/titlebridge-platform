@@ -248,9 +248,9 @@ export async function createVehicle(actor: Actor, input: unknown) {
   if (dup.length > 0) {
     throw new AppError("This VIN is already on your account", { status: 409, code: "DUPLICATE_VEHICLE" });
   }
-  const provider = await decodeVin();
+  const provider = await decodeVin(vin.normalized);
   const providerMessage = provider.ok
-    ? "External VIN decode is connected"
+    ? "Decoded by NHTSA vPIC. Manufacturer data only; this does not verify ownership, title, or history."
     : provider.message;
   const id = newId("veh");
   const year = data.year;

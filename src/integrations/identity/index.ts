@@ -1,8 +1,8 @@
-import { createPlaceholderAdapter } from "../adapter";
-import { plaidConfig } from "../plaid/env";
-import { createIdentityVerification, getIdentityVerification } from "../plaid/client";
-import type { AdapterResult, IntegrationAdapter, IntegrationEnvironment } from "../types";
-import { evaluateIdentityDecision, type IdentityStatus } from "./decision";
+import { createPlaceholderAdapter } from "../adapter.ts";
+import { plaidConfig } from "../plaid/env.ts";
+import { createIdentityVerification, getIdentityVerification } from "../plaid/client.ts";
+import type { AdapterResult, IntegrationAdapter, IntegrationEnvironment } from "../types.ts";
+import { evaluateIdentityDecision, type IdentityStatus } from "./decision.ts";
 
 /** @deprecated Prefer evaluateIdentityDecision for full payload mapping. */
 export function mapPlaidStatus(status: string | undefined): IdentityStatus {
@@ -24,7 +24,7 @@ export function mapPlaidStatus(status: string | undefined): IdentityStatus {
 export { evaluateIdentityDecision };
 export type { IdentityStatus, CheckOutcomes } from "./decision";
 
-export function identityAdapter(): IntegrationAdapter {
+export function identityAdapter(): IntegrationAdapter<Record<string, unknown>, Record<string, unknown>> {
   const config = plaidConfig();
   const environment: IntegrationEnvironment = config.env === "sandbox" ? "sandbox" : "production";
   if (!config.configured) {
